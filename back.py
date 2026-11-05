@@ -1,3 +1,4 @@
+import time
 from fastapi import FastAPI, File, UploadFile, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from PIL import Image, UnidentifiedImageError
@@ -116,6 +117,7 @@ def health_check():
 # GEMINI FOOD RECOGNITION FUNCTION
 # ---------------------------------------------------------
 
+
 def recognize_food_with_gemini(image):
 
     prompt = """
@@ -129,10 +131,8 @@ def recognize_food_with_gemini(image):
     1. Food name
     2. Portion weight in grams
     3. Calories per 100 grams
-    4. Total estimated calories for the visible portion
+    4. Total estimated calories
     5. Confidence score between 0 and 100
-
-    Consider the visible ingredients and cooking method.
 
     If the image does not contain recognizable food,
     return Unknown Food.
@@ -149,45 +149,90 @@ def recognize_food_with_gemini(image):
 
     All calorie values must be numeric.
     Do not include Markdown or explanations outside JSON.
-
-    Remember that portion size and calories are estimates.
     """
 
-    try:
+    models = [
+        "gemini-3.8-flash",
+        "gemini-3.7-flash",
+        "gemini-3.6-flash"
+    ]
 
-        response = client.models.generate_content(
-            model="gemini-3.8-flash",
-            contents=[
-                prompt,
-                image
-            ],
-            config={
-                "response_mime_type": "application/json"
-            }
-        )
+    errors = []
 
-        response_text = response.text
+    for model in models:
 
-        if not response_text:
-            raise ValueError("Gemini returned an empty response.")
+        for attempt in range(2):
 
-        result = json.loads(response_text)
+            try:
+                print(f"Trying Gemini model: {model}")
 
-        food_name = str(
-            result.get("food_name", "Unknown Food")
-        )
+                response = client.models.generate_content(
+                    model=model,
+                    contents=[prompt, image],
+                    config={
+                        "response_mime_type": "application/json"
+                    }
+                )
 
-        estimated_grams = float(
-            result.get("estimated_grams", 100)
-        )
+                response_text = response.text
 
-        calories_per_100g = float(
-            result.get("calories_per_100g", 0)
-        )
+                if not response_text:
+                    raise ValueError("Gemini returned an empty response.")
 
-        confidence = int(
-            result.get("confidence", 0)
-        )
+                result = json.loads(response_text)
+
+                food_name = str(
+                    result.get("food_name", "Unknown Food")
+                )
+
+                estimated_grams = float(
+                    result.get("estimated_grams", 100)
+                )
+
+                calories_per_100g = float(
+                    result.get("calories_per_100g", 0)
+                )
+
+                confidence = int(
+                    result.get("confidence", 0)
+                )
+
+                if (
+                    estimated_grams <= 0
+                    or calories_per_100g < 0
+                    or not 0 <= confidence <= 100
+                ):
+                    raise ValueError("Invalid prediction values.")
+
+                total_calories = round(
+                    estimated_grams * calories_per_100g / 100
+                )
+
+                print(f"Food successfully recognized using {model}")
+
+                return {
+                    "food_name": food_name,
+                    "estimated_grams": round(estimated_grams),
+                    "calories_per_100g": round(calories_per_100g),
+                    "total_calories": total_calories,
+                    "confidence": confidence
+                }
+
+            except Exception as e:
+
+                print(f"Model {model}, attempt {attempt + 1} failed: {repr(e)}")
+                errors.append(f"{model}: {str(e)}")
+
+                if attempt == 0:
+                    time.sleep(2)
+
+                else:
+                    break
+
+    raise HTTPException(
+        status_code=503,
+        detail="All Gemini models are temporarily unavailable. Please try again later."
+    )
 
         # Validate numerical values
 
