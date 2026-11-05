@@ -256,7 +256,6 @@ def recognize_food_with_gemini(image):
             "total_calories": total_calories,
             "confidence": confidence
         }
-
     except Exception as e:
 
         print("Gemini recognition error:", repr(e))
