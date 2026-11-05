@@ -156,7 +156,7 @@ def recognize_food_with_gemini(image):
     try:
 
         response = client.models.generate_content(
-            model="gemini-3.5-flash-lite",
+            model="gemini-3.8-flash",
             contents=[
                 prompt,
                 image
