@@ -234,38 +234,7 @@ def recognize_food_with_gemini(image):
         detail="All Gemini models are temporarily unavailable. Please try again later."
     )
 
-        # Validate numerical values
-
-        if (
-            estimated_grams <= 0
-            or calories_per_100g < 0
-            or not 0 <= confidence <= 100
-        ):
-            raise ValueError("Invalid prediction values.")
-
-        # Calculate total calories
-
-        total_calories = round(
-            estimated_grams * calories_per_100g / 100
-        )
-
-        return {
-            "food_name": food_name,
-            "estimated_grams": round(estimated_grams),
-            "calories_per_100g": round(calories_per_100g),
-            "total_calories": total_calories,
-            "confidence": confidence
-        }
-    except Exception as e:
-
-        print("Gemini recognition error:", repr(e))
-
-        raise HTTPException(
-            status_code=503,
-            detail=f"Gemini service temporarily unavailable:{str(e)}"
-        )
-
-
+      
 # ---------------------------------------------------------
 # PREDICTION ENDPOINT
 # ---------------------------------------------------------
